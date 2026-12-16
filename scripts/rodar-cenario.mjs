@@ -482,7 +482,7 @@ async function conectar() {
 }
 
 // Esta função roda na página. Os dados entram como JSON, sem interpolação de código.
-function naPagina(p) {
+async function naPagina(p) {
   function visivel(el) {
     if (!el) {
       return false;
@@ -575,11 +575,31 @@ function naPagina(p) {
     throw new Error('Elemento invisível.');
   }
 
+  // Espera a tela se acomodar depois de rolar (dois quadros): sem isso o toque
+  // pode cair no lugar antigo do elemento (3º teste, 16/12/2026; análise do Codex).
+  await new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  );
+
   const r = el.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  const atingido = document.elementFromPoint(x, y);
+
+  // Confere que o ponto do toque cai mesmo no elemento, e diz o que está por cima se não cair.
+  if (!el.isConnected || !el.contains(atingido)) {
+    throw new Error(
+      'Centro bloqueado: ' + (atingido?.tagName ?? 'nada') +
+      (atingido?.className ? '.' + String(atingido.className).trim().replace(/\s+/g, '.') : '') +
+      ' em ' + Math.round(x) + ',' + Math.round(y)
+    );
+  }
+
+  const v = window.visualViewport;
 
   return {
-    x: r.left + r.width / 2,
-    y: r.top + r.height / 2
+    x: x - (v?.offsetLeft ?? 0),
+    y: y - (v?.offsetTop ?? 0)
   };
 }
 

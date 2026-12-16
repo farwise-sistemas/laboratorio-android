@@ -4,8 +4,8 @@
   "responder_dialogos": true,
   "passos": [
     { "acao": "abrir", "caminho": "" },
-    { "acao": "esperar_seletor", "seletor": "a[href=\"#/painel\"]", "ms": 30000 },
-    { "acao": "avaliar", "js": "document.title", "esperado": "FarWise OS — Assistência Técnica" },
+    { "acao": "avaliar", "js": "new Promise(ok => { const t = setInterval(() => { if (document.title.includes('—') && !document.body.innerText.includes('Abrindo o sistema')) { clearInterval(t); ok(document.title); } }, 200); })", "esperado": "FarWise OS — Assistência Técnica" },
+    { "acao": "esperar_seletor", "seletor": "a[href=\"#/os/nova\"]", "ms": 30000 },
     { "acao": "print", "nome": "painel" },
 
     { "acao": "tocar", "seletor": "a[href=\"#/os/nova\"]" },
@@ -25,8 +25,8 @@
 
     { "acao": "modo_aviao", "ligado": true },
     { "acao": "recarregar" },
-    { "acao": "esperar_seletor", "seletor": "a[href=\"#/painel\"]", "ms": 30000 },
-    { "acao": "conferir_texto", "texto": "FarWise OS", "deve_existir": true },
+    { "acao": "avaliar", "js": "new Promise(ok => { const t = setInterval(() => { if (document.title.includes('—') && !document.body.innerText.includes('Abrindo o sistema')) { clearInterval(t); ok('abriu sem internet'); } }, 200); })", "esperado": "abriu sem internet" },
+    { "acao": "conferir_texto", "texto": "Painel", "deve_existir": true },
     { "acao": "print", "nome": "sem-internet" },
     { "acao": "modo_aviao", "ligado": false }
   ]

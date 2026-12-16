@@ -200,6 +200,21 @@ function preparar() {
   ]);
 
   adb(['shell', 'am', 'set-debug-app', '--persistent', pacote]);
+
+  // Tira da frente o que não é do app e sujaria os prints (visto no 1º teste, 16/12/2026):
+  // o aviso "Pixel Launcher isn't responding" do primeiro arranque e o convite de
+  // notificações do Chrome. Falhar aqui não impede o teste.
+  for (const extra of [
+    ['shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'],
+    ['shell', 'pm', 'grant', pacote, 'android.permission.POST_NOTIFICATIONS'],
+    ['shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS']
+  ]) {
+    try {
+      adb(extra);
+    } catch (e) {
+      console.warn('Aviso (não impede o teste): ' + e.message);
+    }
+  }
   adb(['shell', 'am', 'force-stop', pacote]);
 
   // O próprio adb repassa os argumentos ao shell do Android.
@@ -467,7 +482,7 @@ async function conectar() {
 }
 
 // Esta função roda na página. Os dados entram como JSON, sem interpolação de código.
-function naPagina(p) {
+async function naPagina(p) {
   function visivel(el) {
     if (!el) {
       return false;
@@ -526,9 +541,12 @@ function naPagina(p) {
     return document.body.innerText.includes(p.texto);
   }
 
+  // Vários elementos podem casar (ex.: o mesmo link no menu escondido e na tela):
+  // vale o primeiro VISÍVEL; sem nenhum visível, o primeiro, para a mensagem de erro.
   const el = p.acao === 'tocar_texto'
     ? porTexto()
-    : document.querySelector(p.seletor);
+    : [...document.querySelectorAll(p.seletor)].find(visivel) ??
+      document.querySelector(p.seletor);
 
   if (p.acao === 'esperar_seletor') {
     return visivel(el);
@@ -557,11 +575,35 @@ function naPagina(p) {
     throw new Error('Elemento invisível.');
   }
 
-  const r = el.getBoundingClientRect();
+  // Espera a tela se acomodar depois de rolar (dois quadros): sem isso o toque
+  // pode cair no lugar antigo do elemento (3º teste, 16/12/2026; análise do Codex).
+  await new Promise(resolve =>
+    requestAnimationFrame(() => requestAnimationFrame(resolve))
+  );
+
+  // Link que quebra em várias linhas: o centro do retângulo inteiro cai no espaço entre
+  // as linhas (4º teste, 16/12/2026: «Centro bloqueado: DIV.cartao»). Um dedo toca nas
+  // letras, então vale o centro da PRIMEIRA linha.
+  const linhas = [...el.getClientRects()].filter(q => q.width > 0 && q.height > 0);
+  const r = linhas[0] ?? el.getBoundingClientRect();
+  const x = r.left + r.width / 2;
+  const y = r.top + r.height / 2;
+  const atingido = document.elementFromPoint(x, y);
+
+  // Confere que o ponto do toque cai mesmo no elemento, e diz o que está por cima se não cair.
+  if (!el.isConnected || !el.contains(atingido)) {
+    throw new Error(
+      'Centro bloqueado: ' + (atingido?.tagName ?? 'nada') +
+      (atingido?.className ? '.' + String(atingido.className).trim().replace(/\s+/g, '.') : '') +
+      ' em ' + Math.round(x) + ',' + Math.round(y)
+    );
+  }
+
+  const v = window.visualViewport;
 
   return {
-    x: r.left + r.width / 2,
-    y: r.top + r.height / 2
+    x: x - (v?.offsetLeft ?? 0),
+    y: y - (v?.offsetTop ?? 0)
   };
 }
 

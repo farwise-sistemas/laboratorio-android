@@ -1,0 +1,6 @@
+# Nunca versionar credencial nem configuração local deste computador
+.claude/settings.local.json
+.env*
+
+# Saída dos testes (chega como artefato do GitHub; não entra no Git)
+resultados/

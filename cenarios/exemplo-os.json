@@ -1,0 +1,33 @@
+{
+  "nome": "Exemplo: FarWise OS publicado (abrir, navegar, voltar do Android, modo avião)",
+  "falhar_com_erro_no_console": false,
+  "responder_dialogos": true,
+  "passos": [
+    { "acao": "abrir", "caminho": "" },
+    { "acao": "esperar_seletor", "seletor": "a[href=\"#/painel\"]", "ms": 30000 },
+    { "acao": "avaliar", "js": "document.title", "esperado": "FarWise OS — Assistência Técnica" },
+    { "acao": "print", "nome": "painel" },
+
+    { "acao": "tocar", "seletor": "a[href=\"#/os/nova\"]" },
+    { "acao": "esperar", "ms": 1500 },
+    { "acao": "avaliar", "js": "location.hash", "esperado": "#/os/nova" },
+    { "acao": "print", "nome": "nova-ordem" },
+
+    { "acao": "voltar" },
+    { "acao": "esperar", "ms": 1500 },
+    { "acao": "avaliar", "js": "location.hash === '#/os/nova' ? 'ainda na nova ordem' : 'voltou'", "esperado": "voltou" },
+    { "acao": "print", "nome": "depois-do-voltar" },
+
+    { "acao": "avaliar", "js": "navigator.serviceWorker.ready.then(() => 'pronto')", "esperado": "pronto" },
+    { "acao": "recarregar" },
+    { "acao": "esperar_seletor", "seletor": "a[href=\"#/painel\"]", "ms": 30000 },
+    { "acao": "avaliar", "js": "String(!!navigator.serviceWorker.controller)", "esperado": "true" },
+
+    { "acao": "modo_aviao", "ligado": true },
+    { "acao": "recarregar" },
+    { "acao": "esperar_seletor", "seletor": "a[href=\"#/painel\"]", "ms": 30000 },
+    { "acao": "conferir_texto", "texto": "FarWise OS", "deve_existir": true },
+    { "acao": "print", "nome": "sem-internet" },
+    { "acao": "modo_aviao", "ligado": false }
+  ]
+}

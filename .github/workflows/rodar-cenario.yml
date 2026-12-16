@@ -1,0 +1,122 @@
+# Roda um cenário de teste no Chrome de um emulador Android e devolve prints, erros e relatório.
+#
+# Quem dispara: só quem tem permissão de escrita neste repositório (botão "Run workflow" na aba
+# Actions, ou `gh workflow run rodar-cenario.yml -f endereco=... -f cenario=...`).
+# Custo: zero. Repositório PÚBLICO usa as máquinas padrão do GitHub de graça e sem limite.
+# ⚠ Por ser público, TUDO aqui é visível (registros, prints, artefatos): só endereços
+#   publicados e dados de demonstração. Nunca segredo, chave de licença ou dado real.
+name: Rodar cenário no Android
+
+on:
+  workflow_dispatch:
+    inputs:
+      endereco:
+        description: "Endereço público do app (https://...)"
+        required: true
+        default: "https://farwise-sistemas.pages.dev/os/"
+      cenario:
+        description: "Arquivo do roteiro, dentro de cenarios/"
+        required: true
+        default: "cenarios/exemplo-os.json"
+      api:
+        description: "Versão da API do Android"
+        required: false
+        default: "34"
+      alvo:
+        description: "Imagem do emulador (google_apis ou google_apis_playstore)"
+        required: false
+        default: "google_apis"
+
+# O job só lê o repositório; nada aqui escreve no GitHub.
+permissions:
+  contents: read
+
+# Um emulador por vez, sem cancelar quem já está rodando.
+concurrency:
+  group: laboratorio-android
+  cancel-in-progress: false
+
+jobs:
+  rodar:
+    name: Cenário no Chrome do Android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    # As entradas viram variáveis de ambiente (nunca texto colado no comando),
+    # para que nada digitado no formulário vire comando de shell.
+    env:
+      ENDERECO: ${{ inputs.endereco }}
+      CENARIO: ${{ inputs.cenario }}
+      API: ${{ inputs.api }}
+      ALVO: ${{ inputs.alvo }}
+      SAIDA: resultados
+    steps:
+      - name: Baixar o repositório
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node 22
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+
+      - name: Conferir as entradas
+        run: |
+          case "$ENDERECO" in https://*|http://*) ;; *) echo "::error::O endereço tem de começar com https://"; exit 2;; esac
+          case "$CENARIO" in cenarios/*.json) ;; *) echo "::error::O cenário tem de ser um .json dentro de cenarios/"; exit 2;; esac
+          case "$CENARIO" in *..*) echo "::error::O caminho do cenário não pode ter '..'"; exit 2;; esac
+          test -f "$CENARIO" || { echo "::error::Cenário não encontrado: $CENARIO"; exit 2; }
+          case "$API" in ''|*[!0-9]*) echo "::error::API tem de ser um número"; exit 2;; esac
+          case "$ALVO" in google_apis|google_apis_playstore) ;; *) echo "::error::Alvo inválido: $ALVO"; exit 2;; esac
+          node --check scripts/rodar-cenario.mjs
+
+      # Aceleração de hardware (KVM): sem ela o emulador fica lento demais.
+      - name: Ligar o KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      # Guarda o aparelho virtual já ligado uma vez: as próximas execuções começam mais rápido.
+      - name: Cache do aparelho virtual
+        id: cache-avd
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.android/avd/*
+            ~/.android/adb*
+          key: avd-${{ inputs.api }}-${{ inputs.alvo }}-x86_64-v1
+
+      - name: Criar o aparelho virtual (só quando não há cache)
+        if: steps.cache-avd.outputs.cache-hit != 'true'
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ inputs.api }}
+          target: ${{ inputs.alvo }}
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: false
+          script: echo "Aparelho virtual criado e salvo no cache."
+
+      - name: Rodar o cenário
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: ${{ inputs.api }}
+          target: ${{ inputs.alvo }}
+          arch: x86_64
+          profile: pixel_6
+          force-avd-creation: false
+          emulator-options: -no-snapshot-save -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          disable-animations: true
+          script: node scripts/rodar-cenario.mjs
+
+      - name: Guardar prints, erros e relatório
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: resultados
+          path: resultados/
+          retention-days: 14
+          if-no-files-found: warn

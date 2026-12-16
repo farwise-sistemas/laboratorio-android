@@ -541,9 +541,12 @@ function naPagina(p) {
     return document.body.innerText.includes(p.texto);
   }
 
+  // Vários elementos podem casar (ex.: o mesmo link no menu escondido e na tela):
+  // vale o primeiro VISÍVEL; sem nenhum visível, o primeiro, para a mensagem de erro.
   const el = p.acao === 'tocar_texto'
     ? porTexto()
-    : document.querySelector(p.seletor);
+    : [...document.querySelectorAll(p.seletor)].find(visivel) ??
+      document.querySelector(p.seletor);
 
   if (p.acao === 'esperar_seletor') {
     return visivel(el);

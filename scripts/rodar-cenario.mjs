@@ -581,7 +581,11 @@ async function naPagina(p) {
     requestAnimationFrame(() => requestAnimationFrame(resolve))
   );
 
-  const r = el.getBoundingClientRect();
+  // Link que quebra em várias linhas: o centro do retângulo inteiro cai no espaço entre
+  // as linhas (4º teste, 16/12/2026: «Centro bloqueado: DIV.cartao»). Um dedo toca nas
+  // letras, então vale o centro da PRIMEIRA linha.
+  const linhas = [...el.getClientRects()].filter(q => q.width > 0 && q.height > 0);
+  const r = linhas[0] ?? el.getBoundingClientRect();
   const x = r.left + r.width / 2;
   const y = r.top + r.height / 2;
   const atingido = document.elementFromPoint(x, y);

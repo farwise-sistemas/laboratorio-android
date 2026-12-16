@@ -4,8 +4,7 @@
   "responder_dialogos": true,
   "passos": [
     { "acao": "abrir", "caminho": "" },
-    { "acao": "esperar_seletor", "seletor": "a[href=\"#/painel\"]", "ms": 30000 },
-    { "acao": "avaliar", "js": "document.title", "esperado": "FarWise OS — Assistência Técnica" },
+    { "acao": "avaliar", "js": "new Promise(ok => { const t = setInterval(() => { if (document.title.includes('—')) { clearInterval(t); ok(document.title); } }, 200); })", "esperado": "FarWise OS — Assistência Técnica" },
     { "acao": "print", "nome": "painel" },
 
     { "acao": "tocar", "seletor": "a[href=\"#/os/nova\"]" },

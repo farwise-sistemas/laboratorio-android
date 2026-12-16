@@ -200,6 +200,21 @@ function preparar() {
   ]);
 
   adb(['shell', 'am', 'set-debug-app', '--persistent', pacote]);
+
+  // Tira da frente o que não é do app e sujaria os prints (visto no 1º teste, 16/12/2026):
+  // o aviso "Pixel Launcher isn't responding" do primeiro arranque e o convite de
+  // notificações do Chrome. Falhar aqui não impede o teste.
+  for (const extra of [
+    ['shell', 'settings', 'put', 'global', 'hide_error_dialogs', '1'],
+    ['shell', 'pm', 'grant', pacote, 'android.permission.POST_NOTIFICATIONS'],
+    ['shell', 'am', 'broadcast', '-a', 'android.intent.action.CLOSE_SYSTEM_DIALOGS']
+  ]) {
+    try {
+      adb(extra);
+    } catch (e) {
+      console.warn('Aviso (não impede o teste): ' + e.message);
+    }
+  }
   adb(['shell', 'am', 'force-stop', pacote]);
 
   // O próprio adb repassa os argumentos ao shell do Android.
